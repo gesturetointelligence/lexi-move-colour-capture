@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: 'Founders Grotesk';
-  src: url('/lexi-move-colour-capture/fonts/founders-grotesk-regular.woff2') format('woff2');
+  src: url('/fonts/founders-grotesk-regular.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -12,7 +12,7 @@
    self-hosted from the rsms/inter release per Gloss (never Google Fonts). */
 @font-face {
   font-family: 'Inter Variable';
-  src: url('/lexi-move-colour-capture/fonts/inter-variable.woff2') format('woff2-variations');
+  src: url('/fonts/inter-variable.woff2') format('woff2-variations');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -362,6 +362,8 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: calc(16px + env(safe-area-inset-top)) 20px
     calc(16px + env(safe-area-inset-bottom));
 }
@@ -403,6 +405,8 @@ input:focus-visible {
   position: relative;
   width: 100%;
   aspect-ratio: 3 / 4;
+  max-height: calc(100vh - 200px);
+  max-height: calc(100dvh - 200px);
   border-radius: 24px;
   overflow: hidden;
   background: var(--surface);
@@ -479,27 +483,6 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-/* ---- DialKit Lexi overrides (brand mapping — keep verbatim) ---- */
-
-.dialkit-root {
-  --dial-glass-bg: #151715;
-  --dial-dropdown-bg: #1e201e;
-  --dial-surface: rgba(125, 130, 126, 0.06);
-  --dial-surface-hover: rgba(125, 130, 126, 0.12);
-  --dial-surface-active: rgba(125, 130, 126, 0.18);
-  --dial-text-root: #f8f9f9;
-  --dial-text-section: #7d827e;
-  --dial-text-label: #7d827e;
-  --dial-border: rgba(125, 130, 126, 0.2);
-  --dial-border-hover: rgba(125, 130, 126, 0.35);
-  --dial-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-  --dial-text-focus: #d0e62c;
-  --dial-text-primary: #f8f9f9;
-  --dial-text-secondary: rgba(248, 249, 249, 0.7);
-  --dial-text-tertiary: rgba(125, 130, 126, 0.6);
-  --dial-surface-subtle: rgba(125, 130, 126, 0.04);
 }
 
 /* ---- Reduced motion ---- */

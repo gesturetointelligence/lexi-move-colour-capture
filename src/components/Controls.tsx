@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { toInputHex } from '../lib/presets'
 
 interface ColourDotProps {
@@ -49,7 +50,7 @@ interface Props {
   onOpenCapture: () => void
 }
 
-export function Controls({
+export const Controls = memo(function Controls({
   cardColor,
   textColor,
   onCardColor,
@@ -81,4 +82,4 @@ export function Controls({
       </button>
     </div>
   )
-}
+})

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { normaliseHex } from '../lib/presets'
 import type { Preset } from '../lib/types'
@@ -16,8 +16,9 @@ interface Props {
 }
 
 const LONG_PRESS_MS = 450
+const SPRING = { type: 'spring' as const, visualDuration: 0.3, bounce: 0.2 }
 
-export function PresetsRow({
+export const PresetsRow = memo(function PresetsRow({
   presets,
   selectedCard,
   selectedText,
@@ -33,6 +34,15 @@ export function PresetsRow({
   // Which captured preset is showing its inline Delete affordance.
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const pressTimer = useRef<number | null>(null)
+
+  const clearTimer = () => {
+    if (pressTimer.current != null) {
+      window.clearTimeout(pressTimer.current)
+      pressTimer.current = null
+    }
+  }
+
+  useEffect(() => clearTimer, [])
 
   // Dismiss the Delete chip on Escape or any tap elsewhere.
   useEffect(() => {
@@ -51,15 +61,6 @@ export function PresetsRow({
       window.removeEventListener('pointerdown', onDown)
     }
   }, [deletingId])
-
-  const clearTimer = () => {
-    if (pressTimer.current != null) {
-      window.clearTimeout(pressTimer.current)
-      pressTimer.current = null
-    }
-  }
-
-  const spring = { type: 'spring' as const, visualDuration: 0.3, bounce: 0.2 }
 
   return (
     <div className="preset-row" role="group" aria-label="Colour presets">
@@ -92,7 +93,7 @@ export function PresetsRow({
               preset.id === newestId && !reduced ? { scale: 0.4, opacity: 0 } : false
             }
             animate={{ scale: 1, opacity: 1 }}
-            transition={spring}
+            transition={SPRING}
           >
             <AnimatePresence>
               {showDelete && (
@@ -102,7 +103,7 @@ export function PresetsRow({
                   initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.9 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.9 }}
-                  transition={reduced ? { duration: 0.01 } : spring}
+                  transition={reduced ? { duration: 0.01 } : SPRING}
                   onClick={() => {
                     onDelete(preset.id)
                     setDeletingId(null)
@@ -142,6 +143,7 @@ export function PresetsRow({
               }
               onPointerUp={captured ? clearTimer : undefined}
               onPointerLeave={captured ? clearTimer : undefined}
+              onPointerCancel={captured ? clearTimer : undefined}
             >
               <span
                 className="preset-swatch"
@@ -156,4 +158,4 @@ export function PresetsRow({
       })}
     </div>
   )
-}
+})

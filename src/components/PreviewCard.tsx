@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 
 interface Props {
@@ -12,6 +12,8 @@ interface Props {
   onTap: () => void
 }
 
+const SPRING = { type: 'spring' as const, visualDuration: 0.3, bounce: 0.2 }
+
 /** Active dot uses the current text colour — unless it would vanish on near-black. */
 function dotColour(textHex: string): string {
   const m = /^#?([0-9a-fA-F]{6})$/.exec(textHex.trim())
@@ -24,7 +26,7 @@ function dotColour(textHex: string): string {
   return luminance < 0.16 ? '#F8F9F9' : textHex
 }
 
-export function PreviewCard({
+export const PreviewCard = memo(function PreviewCard({
   cardColor,
   textColor,
   exploreActive,
@@ -40,7 +42,7 @@ export function PreviewCard({
     if (pulseKey > 0 && !reduced) setPulsing(true)
   }, [pulseKey, reduced])
 
-  const spring = { type: 'spring' as const, visualDuration: 0.3, bounce: 0.2 }
+  const activeDotColor = dotColour(textColor)
 
   return (
     <div className="hero-wrap">
@@ -63,7 +65,7 @@ export function PreviewCard({
         }}
         whileTap={exploreActive && !reduced ? { scale: 0.98 } : undefined}
         transition={{
-          scale: reduced ? { duration: 0 } : { ...spring, visualDuration: pulsing ? 0.6 : 0.3 },
+          scale: reduced ? { duration: 0 } : { ...SPRING, visualDuration: pulsing ? 0.6 : 0.3 },
           backgroundColor: { duration: reduced ? 0 : 0.25, ease: 'easeOut' },
           color: { duration: reduced ? 0 : 0.25, ease: 'easeOut' },
         }}
@@ -85,9 +87,7 @@ export function PreviewCard({
               <span
                 key={i}
                 className="hero-dot"
-                style={
-                  i === comboIndex ? { backgroundColor: dotColour(textColor) } : undefined
-                }
+                style={i === comboIndex ? { backgroundColor: activeDotColor } : undefined}
               />
             ))}
           </motion.div>
@@ -95,4 +95,4 @@ export function PreviewCard({
       </AnimatePresence>
     </div>
   )
-}
+})

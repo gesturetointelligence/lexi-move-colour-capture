@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { DialRoot, DialStore } from 'dialkit'
-import 'dialkit/styles.css'
 
 import { generateCombos } from './lib/colourEngine'
 import { defaultTuning } from './lib/types'
@@ -13,6 +11,8 @@ import { PreviewCard } from './components/PreviewCard'
 import { PresetsRow } from './components/PresetsRow'
 import { Controls } from './components/Controls'
 import { CaptureOverlay } from './components/CaptureOverlay'
+
+const EngineDial = lazy(() => import('./components/EngineDial'))
 
 // ---- Persisted state (versioned) ----
 
@@ -79,10 +79,6 @@ function validatePersisted(raw: unknown): PersistedState | null {
   return null
 }
 
-// ---- DialKit panel ----
-
-const PANEL_ID = 'colour-capture'
-
 type OverlayState = { mode: 'camera' } | { mode: 'photo'; src: string } | null
 
 export default function App() {
@@ -107,6 +103,24 @@ export default function App() {
   const [newestPresetId, setNewestPresetId] = useState<string | null>(null)
   const [overlay, setOverlay] = useState<OverlayState>(null)
 
+  // Track the active photo Object URL so it can be revoked cleanly after the
+  // overlay finishes exiting (or on replacement / unmount).
+  const activePhotoUrlRef = useRef<string | null>(null)
+  const overlayRef = useRef<OverlayState>(overlay)
+  overlayRef.current = overlay
+
+  const revokePhotoUrl = useCallback((url: string | null) => {
+    if (url && url.startsWith('blob:')) URL.revokeObjectURL(url)
+  }, [])
+
+  useEffect(
+    () => () => {
+      revokePhotoUrl(activePhotoUrlRef.current)
+      activePhotoUrlRef.current = null
+    },
+    [revokePhotoUrl],
+  )
+
   const paletteRef = useRef<PaletteEntry[] | null>(null)
   const [tuning, setTuning] = useState<EngineTuning>(defaultTuning)
   const tuningRef = useRef(tuning)
@@ -122,59 +136,11 @@ export default function App() {
     [setColours],
   )
 
-  // Kept in a ref so the DialKit action subscription always sees fresh state.
-  const recomputeRef = useRef<() => void>(() => {})
-  recomputeRef.current = () => {
+  const handleRecompute = useCallback(() => {
     const palette = paletteRef.current
     if (!palette) return
     applyCombos(generateCombos(palette, 8, tuningRef.current))
-  }
-
-  // ---- DialKit wiring (register once; guard survives StrictMode re-runs) ----
-  const registeredRef = useRef(false)
-  const pushingRef = useRef(false)
-  useEffect(() => {
-    if (registeredRef.current) return
-    registeredRef.current = true
-
-    DialStore.registerPanel(PANEL_ID, 'Engine', {
-      engine: {
-        colorCount: [defaultTuning.colorCount, 4, 24, 1],
-        maxSamples: [defaultTuning.maxSamples, 1000, 100000, 1000],
-      },
-      scoring: {
-        minContrast: [defaultTuning.minContrast, 1, 10, 0.1],
-        idealContrast: [defaultTuning.idealContrast, 4.5, 21, 0.5],
-        popWeight: [defaultTuning.popWeight, 0, 3, 0.1],
-        chromaWeight: [defaultTuning.chromaWeight, 0, 6, 0.1],
-        harmonyWeight: [defaultTuning.harmonyWeight, 0, 6, 0.1],
-        diversityDistance: [defaultTuning.diversityDistance, 0, 400, 5],
-      },
-      recompute: { type: 'action', label: 'Recompute combos' },
-    })
-
-    const num = (x: unknown, fallback: number) =>
-      typeof x === 'number' && Number.isFinite(x) ? x : fallback
-
-    DialStore.subscribe(PANEL_ID, () => {
-      if (pushingRef.current) return
-      const v = DialStore.getValues(PANEL_ID)
-      setTuning({
-        colorCount: num(v['engine.colorCount'], defaultTuning.colorCount),
-        maxSamples: num(v['engine.maxSamples'], defaultTuning.maxSamples),
-        minContrast: num(v['scoring.minContrast'], defaultTuning.minContrast),
-        idealContrast: num(v['scoring.idealContrast'], defaultTuning.idealContrast),
-        popWeight: num(v['scoring.popWeight'], defaultTuning.popWeight),
-        chromaWeight: num(v['scoring.chromaWeight'], defaultTuning.chromaWeight),
-        harmonyWeight: num(v['scoring.harmonyWeight'], defaultTuning.harmonyWeight),
-        diversityDistance: num(v['scoring.diversityDistance'], defaultTuning.diversityDistance),
-      })
-    })
-
-    DialStore.subscribeActions(PANEL_ID, (action) => {
-      if (action === 'recompute') recomputeRef.current()
-    })
-  }, [])
+  }, [applyCombos])
 
   // ---- Handlers ----
 
@@ -224,9 +190,37 @@ export default function App() {
     [setPersisted],
   )
 
-  const handlePhotoPicked = useCallback((dataUrl: string) => {
-    setOverlay({ mode: 'photo', src: dataUrl })
-  }, [])
+  const handlePhotoPicked = useCallback(
+    (url: string) => {
+      if (activePhotoUrlRef.current && activePhotoUrlRef.current !== url) {
+        revokePhotoUrl(activePhotoUrlRef.current)
+      }
+      activePhotoUrlRef.current = url
+      setOverlay({ mode: 'photo', src: url })
+    },
+    [revokePhotoUrl],
+  )
+
+  const handleCardColor = useCallback((hex: string) => setColours({ card: hex }), [setColours])
+  const handleTextColor = useCallback((hex: string) => setColours({ text: hex }), [setColours])
+  const handleOpenCapture = useCallback(() => setOverlay({ mode: 'camera' }), [])
+  const handleCloseOverlay = useCallback(() => setOverlay(null), [])
+
+  const handleOverlayExitComplete = useCallback(() => {
+    const current = overlayRef.current
+    if (
+      activePhotoUrlRef.current &&
+      (current?.mode !== 'photo' || current.src !== activePhotoUrlRef.current)
+    ) {
+      revokePhotoUrl(activePhotoUrlRef.current)
+      activePhotoUrlRef.current = null
+    }
+  }, [revokePhotoUrl])
+
+  const allPresets = useMemo(
+    () => [...capturedPresets, ...CURATED_PRESETS],
+    [capturedPresets],
+  )
 
   // ---- Render ----
 
@@ -245,7 +239,7 @@ export default function App() {
         <section className="stack">
           <h2 className="section-label">Presets</h2>
           <PresetsRow
-            presets={[...capturedPresets, ...CURATED_PRESETS]}
+            presets={allPresets}
             selectedCard={card}
             selectedText={text}
             newestId={newestPresetId}
@@ -259,26 +253,28 @@ export default function App() {
           <Controls
             cardColor={card}
             textColor={text}
-            onCardColor={(hex) => setColours({ card: hex })}
-            onTextColor={(hex) => setColours({ text: hex })}
-            onOpenCapture={() => setOverlay({ mode: 'camera' })}
+            onCardColor={handleCardColor}
+            onTextColor={handleTextColor}
+            onOpenCapture={handleOpenCapture}
           />
         </section>
       </div>
-      <AnimatePresence>
+      <AnimatePresence onExitComplete={handleOverlayExitComplete}>
         {overlay && (
           <CaptureOverlay
             key={overlay.mode}
             mode={overlay.mode}
             photoSrc={overlay.mode === 'photo' ? overlay.src : undefined}
             tuning={tuning}
-            onClose={() => setOverlay(null)}
+            onClose={handleCloseOverlay}
             onCaptured={handleCaptured}
             onPickPhoto={handlePhotoPicked}
           />
         )}
       </AnimatePresence>
-      <DialRoot position="top-right" defaultOpen={false} theme="dark" productionEnabled />
+      <Suspense fallback={null}>
+        <EngineDial onTuningChange={setTuning} onRecompute={handleRecompute} />
+      </Suspense>
     </div>
   )
 }

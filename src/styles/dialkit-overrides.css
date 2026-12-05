@@ -1,0 +1,20 @@
+/* ---- DialKit Lexi overrides (brand mapping — keep verbatim) ---- */
+
+.dialkit-root {
+  --dial-glass-bg: #151715;
+  --dial-dropdown-bg: #1e201e;
+  --dial-surface: rgba(125, 130, 126, 0.06);
+  --dial-surface-hover: rgba(125, 130, 126, 0.12);
+  --dial-surface-active: rgba(125, 130, 126, 0.18);
+  --dial-text-root: #f8f9f9;
+  --dial-text-section: #7d827e;
+  --dial-text-label: #7d827e;
+  --dial-border: rgba(125, 130, 126, 0.2);
+  --dial-border-hover: rgba(125, 130, 126, 0.35);
+  --dial-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  --dial-text-focus: #d0e62c;
+  --dial-text-primary: #f8f9f9;
+  --dial-text-secondary: rgba(248, 249, 249, 0.7);
+  --dial-text-tertiary: rgba(125, 130, 126, 0.6);
+  --dial-surface-subtle: rgba(125, 130, 126, 0.04);
+}
